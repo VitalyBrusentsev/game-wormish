@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { Game } from "../game";
 import { ConnectionState } from "../webrtc/types";
 import {
@@ -73,10 +73,10 @@ const createMockClient = (closePromise: Promise<void>): MockClient => {
 
 function createOrchestrator(opts: { mode: "network-host" | "network-guest"; lifecycle?: ConnectionState }) {
   const host: NetworkOrchestratorHost & {
-    startMatchAsHost: ReturnType<typeof vi.fn>;
-    applyMatchInitSnapshot: ReturnType<typeof vi.fn>;
-    restoreLocalSetup: ReturnType<typeof vi.fn>;
-    setTurnControllersOnSession: ReturnType<typeof vi.fn>;
+    startMatchAsHost: Mock<NetworkOrchestratorHost["startMatchAsHost"]>;
+    applyMatchInitSnapshot: Mock<NetworkOrchestratorHost["applyMatchInitSnapshot"]>;
+    restoreLocalSetup: Mock<NetworkOrchestratorHost["restoreLocalSetup"]>;
+    setTurnControllersOnSession: Mock<NetworkOrchestratorHost["setTurnControllersOnSession"]>;
   } = {
     getSession: () => ({
       getTurnIndex: () => 0,

@@ -24,13 +24,15 @@ describe("WebRTCManager", () => {
       iceGatheringState: "new",
       remoteDescription: null,
     };
+
+    globalThis.RTCPeerConnection = vi.fn(function () {
+      return mockPeerConnection;
+    }) as unknown as typeof RTCPeerConnection;
   });
 
   describe("createPeerConnection", () => {
     it("should create a peer connection with ICE servers", () => {
       const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
-
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
 
       const pc = webRTCManager.createPeerConnection(iceServers);
 
@@ -39,7 +41,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should set up ICE candidate handler", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const candidateCallback = vi.fn();
 
       webRTCManager.onIceCandidate(candidateCallback);
@@ -49,7 +50,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should forward mDNS candidates", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const candidateCallback = vi.fn();
 
       webRTCManager.onIceCandidate(candidateCallback);
@@ -79,7 +79,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should pass valid candidates to callback", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const candidateCallback = vi.fn();
 
       webRTCManager.onIceCandidate(candidateCallback);
@@ -108,7 +107,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should set up connection state change handler", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const stateCallback = vi.fn();
 
       webRTCManager.onConnectionStateChange(stateCallback);
@@ -121,7 +119,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should set up data channel handler", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const dataChannelCallback = vi.fn();
 
       webRTCManager.onDataChannel(dataChannelCallback);
@@ -136,7 +133,6 @@ describe("WebRTCManager", () => {
 
   describe("createOffer", () => {
     it("should create an SDP offer", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const mockOffer = { type: "offer" as const, sdp: "v=0..." };
       mockPeerConnection.createOffer.mockResolvedValue(mockOffer);
 
@@ -154,7 +150,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should pass options to createOffer", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       mockPeerConnection.createOffer.mockResolvedValue({ type: "offer" as const, sdp: "v=0..." });
 
       webRTCManager.createPeerConnection([]);
@@ -167,7 +162,6 @@ describe("WebRTCManager", () => {
 
   describe("createAnswer", () => {
     it("should set remote description and create answer", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const mockOffer = { type: "offer" as const, sdp: "v=0..." };
       const mockAnswer = { type: "answer" as const, sdp: "v=0..." };
 
@@ -192,7 +186,6 @@ describe("WebRTCManager", () => {
 
   describe("setLocalDescription", () => {
     it("should set local description", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const description = { type: "offer" as const, sdp: "v=0..." };
       mockPeerConnection.setLocalDescription.mockResolvedValue(undefined);
 
@@ -212,7 +205,6 @@ describe("WebRTCManager", () => {
 
   describe("setRemoteDescription", () => {
     it("should set remote description", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const description = { type: "answer" as const, sdp: "v=0..." };
       mockPeerConnection.setRemoteDescription.mockResolvedValue(undefined);
 
@@ -232,7 +224,6 @@ describe("WebRTCManager", () => {
 
   describe("addIceCandidate", () => {
     it("should add ICE candidate", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const candidate = {
         candidate: "candidate:1 1 UDP 2130706431 192.168.1.1 54321 typ host",
         sdpMid: "0",
@@ -247,7 +238,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should ignore empty candidates", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const emptyCandidate = { candidate: "", sdpMid: "0", sdpMLineIndex: 0 };
 
       webRTCManager.createPeerConnection([]);
@@ -257,7 +247,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should ignore whitespace-only candidates", async () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const whitespaceCandidate = { candidate: "   ", sdpMid: "0", sdpMLineIndex: 0 };
 
       webRTCManager.createPeerConnection([]);
@@ -280,7 +269,6 @@ describe("WebRTCManager", () => {
 
   describe("createDataChannel", () => {
     it("should create a data channel", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const mockChannel = {} as RTCDataChannel;
       mockPeerConnection.createDataChannel.mockReturnValue(mockChannel);
 
@@ -292,7 +280,6 @@ describe("WebRTCManager", () => {
     });
 
     it("should create data channel with options", () => {
-      globalThis.RTCPeerConnection = vi.fn(() => mockPeerConnection) as any;
       const mockChannel = {} as RTCDataChannel;
       mockPeerConnection.createDataChannel.mockReturnValue(mockChannel);
 

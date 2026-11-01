@@ -56,15 +56,15 @@ describe("RoomManager connection state handling", () => {
       createPeerConnection: vi.fn().mockReturnValue({ remoteDescription: null, close: vi.fn() }),
       createOffer: vi.fn().mockResolvedValue({ type: "offer", sdp: "" }),
       setLocalDescription: vi.fn().mockResolvedValue(undefined),
-      onIceCandidate: vi.fn(),
+      onIceCandidate: vi.fn<IWebRTCManager["onIceCandidate"]>(),
       onConnectionStateChange: vi.fn((callback: (state: RTCPeerConnectionState) => void) => {
         connectionStateHandler = callback;
       }),
       createDataChannel: vi.fn().mockReturnValue(dataChannel),
-      addIceCandidate: vi.fn(),
-      onDataChannel: vi.fn(),
-      createAnswer: vi.fn(),
-      setRemoteDescription: vi.fn(),
+      addIceCandidate: vi.fn<IWebRTCManager["addIceCandidate"]>(),
+      onDataChannel: vi.fn<IWebRTCManager["onDataChannel"]>(),
+      createAnswer: vi.fn<IWebRTCManager["createAnswer"]>(),
+      setRemoteDescription: vi.fn<IWebRTCManager["setRemoteDescription"]>(),
     };
 
     stateManager = new StateManager();
