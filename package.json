@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
+    "build:critters": "node scripts/build-critter-sprites.mjs",
     "test": "vitest",
     "test:run": "vitest run"
   },

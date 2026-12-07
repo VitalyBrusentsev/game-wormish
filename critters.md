@@ -4,20 +4,21 @@ This document captures the current “critter” (worm) graphics model and the k
 
 ## Scalable Rendering Model
 
-- The critter is rendered from a sprite sheet (`src/assets/critters.png`) composed from a single base size `r` (the worm radius, `WORLD.wormRadius`).
-- Base geometry (arms, weapons, collision shapes) is derived from `r` via `CRITTER` constants in `src/definitions.ts`.
-- The critter is composed of:
-  - **Torso**: sprite centered on the rig body (with optional belt/collar overlays).
-  - **Head**: sprite centered on the rig head.
-  - **Face**: procedural overlay (eyes/pupils + smile) drawn between head and helmet.
-  - **Helmet**: sprite overlay drawn last.
-  - **Tail**: two segments forming a worm-like curve opposite the facing direction.
+- Body parts and gear are sprites rendered straight from the layered artwork in `src/assets/critters.psd`. `npm run build:critters` (`scripts/build-critter-sprites.mjs`) reads the PSD layers, crops and feathers each part, downsamples 2x and writes the atlas `src/assets/critters.png` plus its metadata `src/critter/critter-atlas.ts`. Nothing is cut or pixel-adjusted by hand; re-run the script after editing the PSD.
+- The atlas holds about 4.1 px per rig unit (the PSD is 8.2 px per unit), roughly 4x the old 38x32 sheet, which covers the game canvas at device pixel ratio 2.
+- The game canvas backing store is sized in device pixels (capped at 2x) by `src/rendering/canvas-resolution.ts`; all game code keeps working in logical (CSS) pixels.
+- Arms, hands, the face and the held grenade are drawn as vector shapes so they can follow IK, aim and blink.
+- Base geometry (arms, weapons, collision shapes) is derived from a single base size `r` (the worm radius, `WORLD.wormRadius`) via `CRITTER` constants in `src/definitions.ts`.
+- Draw order (back to front): far arm + hand → tail segments → torso → belt → near arm + hand → collar → head → face → helmet → weapon sprite or grenade.
+- Each sprite is anchored on the centre of its solid pixels and placed at its rig part plus the part offset, the same placement the old sheet used.
 - Facing is a simple `-1 | 1` flip (left/right) and drives pose mirroring and tail curvature.
 
 Implementation entry points:
 - Geometry is computed via `computeCritterRig()` in `src/critter/critter-geometry.ts`.
-- Rendering is done in `Worm.render()` in `src/entities/worm.ts`, using the rig + sprite composition (arms remain lines for now).
-- Sprite offsets can be tweaked live via `window.spriteOffsets` (keys: `"tail2" | "tail1" | "torso" | "belt1" | "collar" | "head" | "helmet" | "face"`).
+- `renderCritter()` in `src/critter/critter-renderer.ts` owns the draw order; `critter-sprites.ts` draws atlas sprites, `critter-limbs.ts` and `critter-face.ts` draw the vector parts.
+- `Worm.render()` in `src/entities/worm.ts` poses the rig (elastic offsets, recoil, salute) and calls `renderCritter()`; HUD portraits reuse the same renderer.
+- Part offsets can be tweaked live via `window.spriteOffsets` (keys: `"tail2" | "tail1" | "torso" | "belt1" | "collar" | "head" | "helmet" | "face"`); defaults are in `src/critter/critter-part-offsets.ts`.
+- `critter-preview.html` (dev server only) shows every team/facing/weapon pose at an adjustable scale, e.g. `/critter-preview.html?scale=9&only=0,11,14`.
 
 ## Weapon Implementation Model (Temporary Line Weapons)
 
@@ -40,7 +41,7 @@ Implementation entry points:
   - Most weapons use grip points along the weapon line.
   - Uzi uses one hand on the weapon and keeps the off-hand in an “idle” pose.
 - Elbow bend direction is kept consistent (stable silhouette) via a preferred elbow direction vector.
-- Draw order is interleaved with the sprite body for readability: far arm → body up to torso/belt → weapon → near arm → collar/head/helmet.
+- Draw order is interleaved with the body for readability: far arm → tail/torso/belt → near arm → collar/head/helmet → weapon.
 
 Implementation entry point:
 - Arm segment positions are produced by `computeCritterRig()` in `src/critter/critter-geometry.ts` and rendered in `src/entities/worm.ts`.
@@ -60,8 +61,8 @@ Implementation entry points:
 
 Projectile collision uses a small set of simple shapes derived from the same rig used for rendering:
 
-- **Torso**: 1 axis-aligned rectangle (AABB), scaled/shifted to better match the sprite silhouette.
-- **Head + tail**: circles (head circle + 2 tail segment circles), with sprite offsets applied.
+- **Torso**: 1 axis-aligned rectangle (AABB), scaled/shifted to better match the drawn silhouette.
+- **Head + tail**: circles (head circle + 2 tail segment circles), with part offsets applied.
 - **Arms**: intentionally excluded (negligible for gameplay readability and performance).
 
 Implementation entry point:

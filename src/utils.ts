@@ -1,3 +1,4 @@
+import { clientToCanvasPoint } from "./rendering/canvas-resolution";
 
 export class Input {
   private keysDown = new Set<string>();
@@ -38,10 +39,10 @@ export class Input {
 
   private readonly mouseMoveHandler = (e: MouseEvent) => {
     const canvas = this.canvas;
-    if (canvas) {
-      const rect = canvas.getBoundingClientRect();
-      this.mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
-      this.mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const point = canvas ? clientToCanvasPoint(canvas, e.clientX, e.clientY) : null;
+    if (point) {
+      this.mouseX = point.x;
+      this.mouseY = point.y;
       this.mouseInside = true;
     }
   };

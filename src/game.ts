@@ -55,6 +55,13 @@ import {
 } from "./game/single-player-config";
 import { GameCamera } from "./game/game-camera";
 import { renderGameScene } from "./rendering/game-scene-renderer";
+import {
+  clientToCanvasPoint,
+  getCanvasLogicalSize,
+  getCanvasPixelRatio,
+  resolveDevicePixelRatio,
+  setCanvasLogicalSize,
+} from "./rendering/canvas-resolution";
 
 export {
   computeFrameSimulationPolicy,
@@ -193,8 +200,7 @@ export class Game {
       ? "http://127.0.0.1:8787"
       : "https://wormish-current-time-production.installcreator.workers.dev";
     this.canvas = document.createElement("canvas");
-    this.canvas.width = width;
-    this.canvas.height = height;
+    setCanvasLogicalSize(this.canvas, width, height);
     const ctx = this.canvas.getContext("2d");
     if (!ctx) throw new Error("2D context not available");
     this.ctx = ctx;
@@ -541,12 +547,7 @@ export class Game {
   }
 
   private clientToCanvasPoint(clientX: number, clientY: number) {
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: (clientX - rect.left) * (this.canvas.width / rect.width),
-      y: (clientY - rect.top) * (this.canvas.height / rect.height),
-    };
+    return clientToCanvasPoint(this.canvas, clientX, clientY);
   }
 
   private isPointInsideRect(x: number, y: number, rect: Rect) {
@@ -679,12 +680,13 @@ export class Game {
 
     const spriteSize = Math.max(112, Math.ceil(worm.radius * 8));
     const spriteCanvas = this.canvas.ownerDocument.createElement("canvas");
-    spriteCanvas.width = spriteSize;
-    spriteCanvas.height = spriteSize;
+    const pixelRatio = getCanvasPixelRatio(this.canvas);
+    setCanvasLogicalSize(spriteCanvas, spriteSize, spriteSize, pixelRatio);
     const spriteCtx = spriteCanvas.getContext("2d");
     if (!spriteCtx) {
       return null;
     }
+    spriteCtx.scale(pixelRatio, pixelRatio);
 
     const anchorX = spriteSize * 0.5;
     const anchorY = Math.round(spriteSize * 0.58);
@@ -929,13 +931,17 @@ export class Game {
   resize(width: number, height: number) {
     const nextWidth = width | 0;
     const nextHeight = height | 0;
-    if (nextWidth === this.width && nextHeight === this.height) return;
+    const pixelRatio = resolveDevicePixelRatio();
+    const unchanged =
+      nextWidth === this.width &&
+      nextHeight === this.height &&
+      pixelRatio === getCanvasPixelRatio(this.canvas);
+    if (unchanged) return;
     const worldViewport = this.getWorldViewportSize();
     const centerX = this.camera.x + worldViewport.width / 2;
     this.width = nextWidth;
     this.height = nextHeight;
-    this.canvas.width = this.width;
-    this.canvas.height = this.height;
+    setCanvasLogicalSize(this.canvas, this.width, this.height, pixelRatio);
     this.refreshControlProfile();
     this.camera.resizeKeepingCenter(this.width, this.height, this.activeWorm.y, centerX);
   }
@@ -1577,10 +1583,13 @@ export class Game {
     if (ghostSprite) {
       ctx.save();
       ctx.globalAlpha = mobile.movementAssistActive ? 0.58 : 0.5;
+      const spriteSize = getCanvasLogicalSize(ghostSprite.canvas);
       ctx.drawImage(
         ghostSprite.canvas,
         ghostX - ghostSprite.anchorX,
-        ghostY - ghostSprite.anchorY
+        ghostY - ghostSprite.anchorY,
+        spriteSize.width,
+        spriteSize.height
       );
       ctx.restore();
     } else {
@@ -1679,6 +1688,14 @@ export class Game {
     const isMobileProfile = this.isMobileProfile();
     const topUiOffsetPx = this.getMobileTopUiOffsetPx();
     const displayTeamLabels = this.getDisplayedTeamLabels(networkSnapshot);
+    this.ctx.setTransform(
+      this.canvas.width / this.width,
+      0,
+      0,
+      this.canvas.height / this.height,
+      0,
+      0
+    );
     renderGameScene({
       ctx: this.ctx,
       width: this.width,

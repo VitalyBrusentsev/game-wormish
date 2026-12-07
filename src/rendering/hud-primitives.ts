@@ -1,8 +1,7 @@
 import type { TeamId } from "../definitions";
 import { COLORS, WORLD, clamp } from "../definitions";
 import { computeCritterRig, type CritterRig } from "../critter/critter-geometry";
-import { renderCritterFace } from "../critter/critter-face";
-import { renderCritterSprites } from "../critter/critter-sprites";
+import { renderCritter } from "../critter/critter-renderer";
 import { drawRoundedRect, drawWindsock } from "../utils";
 
 type PanelSide = "left" | "right";
@@ -163,53 +162,8 @@ function extendPortraitTail(rig: CritterRig) {
   });
 }
 
-function drawRigFallback(ctx: CanvasRenderingContext2D, rig: CritterRig, teamId: TeamId) {
-  const bodyColor = teamId === "Red" ? "#ff8f8f" : "#83c9ff";
-  const tail = [...rig.tail].sort((a, b) => a.r - b.r);
-
-  ctx.save();
-  ctx.fillStyle = bodyColor;
-  ctx.strokeStyle = "rgba(0,0,0,0.28)";
-  ctx.lineWidth = 2;
-  for (const seg of tail) {
-    ctx.beginPath();
-    ctx.arc(seg.center.x, seg.center.y, seg.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  drawRoundedRect(
-    ctx,
-    rig.body.center.x - rig.body.w / 2,
-    rig.body.center.y - rig.body.h / 2,
-    rig.body.w,
-    rig.body.h,
-    rig.body.cornerR
-  );
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(rig.head.center.x, rig.head.center.y, rig.head.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  renderCritterFace({
-    ctx,
-    center: rig.head.center,
-    headRadius: rig.head.r,
-    lookAngle: 0,
-    highlight: false,
-    activePulse01: 0,
-    activeLineScale: 1,
-    age: 0,
-  });
-  ctx.restore();
-}
-
 function portraitPulse(nowMs: number) {
-  const breath = Math.sin(nowMs * 0.0048);
-  return {
-    activePulse01: 0.5 + 0.5 * breath,
-    age: nowMs / 1000,
-  };
+  return { age: nowMs / 1000 };
 }
 
 function applyPortraitBreath(rig: CritterRig, nowMs: number) {
@@ -263,25 +217,7 @@ function drawPortraitCritter(
   ctx.translate(centerX, centerY + size * 0.22);
   const baseScale = size / 62;
   ctx.scale(baseScale, baseScale);
-  const renderedSprites = renderCritterSprites({
-    ctx,
-    rig,
-    team: teamId,
-    facing,
-    afterHead: (headCenter) => {
-      renderCritterFace({
-        ctx,
-        center: headCenter,
-        headRadius: rig.head.r,
-        lookAngle,
-        highlight: active,
-        activePulse01: pulse.activePulse01,
-        activeLineScale: 1,
-        age: pulse.age,
-      });
-    },
-  });
-  if (!renderedSprites) drawRigFallback(ctx, rig, teamId);
+  renderCritter({ ctx, rig, team: teamId, facing, lookAngle, age: pulse.age });
   ctx.restore();
 }
 

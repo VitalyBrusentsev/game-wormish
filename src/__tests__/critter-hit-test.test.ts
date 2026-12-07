@@ -3,7 +3,7 @@ import { WeaponType } from "../definitions";
 import { Worm } from "../entities";
 import { computeCritterRig } from "../critter/critter-geometry";
 import { critterHitTestCircle, critterSweepHitTestCircle } from "../game/critter-hit-test";
-import { resolveCritterSpriteOffsets } from "../critter/critter-sprites";
+import { resolveCritterPartOffsets } from "../critter/critter-part-offsets";
 
 function createWorm(config: { x: number; y: number; facing: -1 | 1 }) {
   const worm = new Worm(config.x, config.y, "Red", "Test");
@@ -22,7 +22,7 @@ describe("critterHitTestCircle", () => {
       pose: { kind: "idle" },
     });
 
-    const offsets = resolveCritterSpriteOffsets();
+    const offsets = resolveCritterPartOffsets();
     const applyOffset = (p: { x: number; y: number }, key: "head" | "torso" | "tail1" | "tail2") => {
       const o = offsets[key];
       return { x: p.x + worm.facing * o.x, y: p.y + o.y };
@@ -70,7 +70,7 @@ describe("critterHitTestCircle", () => {
       pose: { kind: "idle" },
     });
 
-    const offsets = resolveCritterSpriteOffsets();
+    const offsets = resolveCritterPartOffsets();
     const applyOffset = (p: { x: number; y: number }, facing: -1 | 1, key: "tail2") => {
       const o = offsets[key];
       return { x: p.x + facing * o.x, y: p.y + o.y };
@@ -109,7 +109,7 @@ describe("critterHitTestCircle", () => {
       facing: 1,
       pose: { kind: "idle" },
     });
-    const offsets = resolveCritterSpriteOffsets();
+    const offsets = resolveCritterPartOffsets();
     const torsoCenter = {
       x: rig.body.center.x + worm.facing * offsets.torso.x,
       y: rig.body.center.y + offsets.torso.y,

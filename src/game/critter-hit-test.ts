@@ -1,6 +1,6 @@
 import { clamp } from "../definitions";
 import { computeCritterRig } from "../critter/critter-geometry";
-import { resolveCritterSpriteOffsets } from "../critter/critter-sprites";
+import { resolveCritterPartOffsets } from "../critter/critter-part-offsets";
 import type { Worm } from "../entities";
 
 type CircleShape = { kind: "circle"; x: number; y: number; r: number };
@@ -117,7 +117,7 @@ function sweepCircleIntersectsShape(
 function buildCritterHitShapes(worm: Worm): HitShape[] {
   const facing = (worm.facing < 0 ? -1 : 1) as -1 | 1;
   const rig = computeCritterRig({ x: worm.x, y: worm.y, r: worm.radius, facing, pose: { kind: "idle" } });
-  const offsets = resolveCritterSpriteOffsets();
+  const offsets = resolveCritterPartOffsets();
   const applyOffset = (p: { x: number; y: number }, key: "head" | "torso" | "tail1" | "tail2") => {
     const o = offsets[key];
     return { x: p.x + facing * o.x, y: p.y + o.y };

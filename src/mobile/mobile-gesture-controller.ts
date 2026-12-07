@@ -1,3 +1,5 @@
+import { clientToCanvasPoint } from "../rendering/canvas-resolution";
+
 type WorldPoint = { x: number; y: number };
 
 export type MobileGestureCallbacks = {
@@ -152,14 +154,9 @@ export class MobileGestureController {
   }
 
   private toCanvasPoint(clientX: number, clientY: number): WorldPoint {
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return { x: clientX, y: clientY };
-    }
-    return {
-      x: (clientX - rect.left) * (this.canvas.width / rect.width),
-      y: (clientY - rect.top) * (this.canvas.height / rect.height),
-    };
+    return (
+      clientToCanvasPoint(this.canvas, clientX, clientY) ?? { x: clientX, y: clientY }
+    );
   }
 
   private cleanupPointer(pointerId: number) {

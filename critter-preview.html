@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Critter preview</title>
+    <style>
+      html, body { margin: 0; background: #6fa3d8; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      import { Worm } from "/src/entities/worm.ts";
+      import { WeaponType } from "/src/definitions.ts";
+
+      const params = new URLSearchParams(location.search);
+      const scale = Number(params.get("scale") ?? 4);
+      const frozen = params.get("t");
+      const moving = params.get("move") === "1";
+      const canvas = document.getElementById("c");
+      const dpr = window.devicePixelRatio || 1;
+      const W = 1000, H = 760;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      const ctx = canvas.getContext("2d");
+
+      const weapons = [null, WeaponType.Bazooka, WeaponType.Rifle, WeaponType.Uzi, WeaponType.HandGrenade];
+      const cells = [];
+      let i = 0;
+      for (const team of ["Blue", "Red"]) {
+        for (const facing of [1, -1]) {
+          for (const weapon of weapons) {
+            const worm = new Worm(0, 0, team, "T");
+            worm.facing = facing;
+            worm.onGround = true;
+            worm.health = 100 - i * 4;
+            cells.push({ worm, weapon, facing, highlight: i % 5 === 1 });
+            i++;
+          }
+        }
+      }
+      const dead = new Worm(0, 0, "Red", "D");
+      dead.alive = false;
+
+      if (frozen !== null) {
+        const fixed = Number(frozen);
+        performance.now = () => fixed;
+      }
+
+      function frame() {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#78a6ff"); sky.addColorStop(1, "#d7ecff");
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+        const only = params.get("only");
+        const shown = only === null ? cells : only.split(",").map((n) => cells[Number(n)]);
+        const perRow = only === null ? 5 : shown.length;
+        const cellW = W / perRow, cellH = only === null ? H / 4 : H;
+        shown.forEach((cell, index) => {
+          const cx = (index % perRow) * cellW + cellW / 2;
+          const cy = Math.floor(index / perRow) * cellH + cellH * 0.66;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = "#5a8f3c";
+          ctx.fillRect(-13, 14, 26, 4);
+          const worm = cell.worm;
+          worm.age = performance.now() / 1000;
+          if (moving) worm.x = Math.sin(performance.now() / 300) * 3;
+          const aim = cell.weapon
+            ? { weapon: cell.weapon, angle: cell.facing > 0 ? -0.5 : Math.PI + 0.5 }
+            : null;
+          ctx.translate(-worm.x, 0);
+          worm.render(ctx, cell.highlight, aim);
+          ctx.restore();
+        });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

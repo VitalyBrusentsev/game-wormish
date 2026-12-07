@@ -1,8 +1,8 @@
-import { COLORS, CRITTER, WORLD, WeaponType, nowMs, clamp } from "../definitions";
+import { COLORS, WORLD, WeaponType, nowMs, clamp } from "../definitions";
 import type { TeamId } from "../definitions";
 import { computeCritterRig, type BaseCritterPose } from "../critter/critter-geometry";
-import { renderCritterFace } from "../critter/critter-face";
-import { renderCritterSprites, resolveCritterSpriteOffsets } from "../critter/critter-sprites";
+import { renderCritter } from "../critter/critter-renderer";
+import { resolveCritterPartOffsets } from "../critter/critter-part-offsets";
 import { drawWeaponSprite } from "../weapons/weapon-sprites";
 import { drawRoundedRect } from "../utils";
 import type { Terrain } from "./terrain";
@@ -104,6 +104,7 @@ export class Worm {
   private saluteUntilMs = 0;
   private static readonly saluteTimeScale = 1;
   private readonly visualAnimator: WormVisualAnimator;
+  private readonly blinkPhase: number;
 
   constructor(x: number, y: number, team: TeamId, name: string) {
     this.x = x;
@@ -120,6 +121,7 @@ export class Worm {
     this.age = 0;
     this.preferredWeapon = WeaponType.Bazooka;
     this.visualAnimator = new WormVisualAnimator(this.x, this.y);
+    this.blinkPhase = Math.abs(x * 0.173) % 4;
   }
 
   getMotionSample(): MotionSample {
@@ -445,7 +447,6 @@ export class Worm {
       ? { kind: "aim", weapon: aimPose.weapon, aimAngle: renderedAimAngle }
       : { kind: "idle" };
     const activeLineScale = highlight ? 1.5 : 1;
-    const activePulse01 = highlight ? 0.5 + 0.5 * Math.sin(now * 0.008) : 0;
     const saluteActive = this.saluteStartMs !== null && now < this.saluteUntilMs;
     if (this.saluteStartMs !== null && now >= this.saluteUntilMs) {
       this.saluteStartMs = null;
@@ -502,12 +503,8 @@ export class Worm {
       });
     }
 
-    const bodyColor = this.team === "Red" ? "#ff9aa9" : "#9ad0ff";
     const teamColor = this.team === "Red" ? COLORS.red : COLORS.blue;
     const teamGlow = this.team === "Red" ? "255,77,77" : "77,163,255";
-    const outlineAlpha = highlight ? 0.26 + 0.16 * activePulse01 : 0.25;
-    const outline = `rgba(0,0,0,${outlineAlpha.toFixed(3)})`;
-    const armColor = this.team === "Red" ? "#ff8b9c" : "#84c6ff";
 
     const shift = (p: { x: number; y: number }, dx: number, dy: number) => {
       p.x += dx;
@@ -534,27 +531,6 @@ export class Worm {
         shift(rig.arms[side].lower.b, 0, weaponBobY);
       }
     }
-
-    const baseArmThickness = Math.max(2, this.radius * CRITTER.armThicknessFactor) * 2;
-    const armStrokeWidth = baseArmThickness * activeLineScale;
-    const strokeArm = (arm: (typeof rig.arms)["left"], alpha: number) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = armColor;
-      ctx.lineWidth = armStrokeWidth;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(arm.upper.a.x, arm.upper.a.y);
-      ctx.lineTo(arm.upper.b.x, arm.upper.b.y);
-      ctx.moveTo(arm.lower.a.x, arm.lower.a.y);
-      ctx.lineTo(arm.lower.b.x, arm.lower.b.y);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(0,0,0,${(highlight ? 0.22 + 0.14 * activePulse01 : 0.22).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1, armStrokeWidth * 0.28);
-      ctx.stroke();
-      ctx.restore();
-    };
 
     const recoilKick01 = clamp(aimPose?.recoil?.kick01 ?? 0, 0, 1);
     if (recoilKick01 > 0) {
@@ -605,96 +581,14 @@ export class Worm {
     }
 
     const lookAngle = aimPose ? renderedAimAngle : facing > 0 ? 0 : Math.PI;
-    const farArmKey = (facing > 0 ? "right" : "left") as "left" | "right";
-    const nearArmKey = (facing > 0 ? "left" : "right") as "left" | "right";
-    const farArmAlpha = saluteArm === farArmKey ? 0.95 : 0.6;
-    const nearArmAlpha = 1;
-
-    const handR = Math.max(2, baseArmThickness * 0.55);
-    const handLineWidth = 4 * activeLineScale;
     const renderWeapon = () => {
-      ctx.save();
-      if (rig.grenade) {
-        ctx.fillStyle = "#2b2b2b";
-        ctx.strokeStyle = "#0a0a0a";
-        ctx.lineWidth = 2 * activeLineScale;
-        ctx.beginPath();
-        ctx.arc(rig.grenade.center.x, rig.grenade.center.y, rig.grenade.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.35;
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.arc(
-          rig.grenade.center.x - rig.grenade.r * 0.28,
-          rig.grenade.center.y - rig.grenade.r * 0.28,
-          rig.grenade.r * 0.32,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-
-      if (rig.weapon && aimPose) {
-        drawWeaponSprite({
-          ctx,
-          weapon: aimPose.weapon,
-          rotationPoint: rig.weapon.root,
-          aimAngle: rig.weapon.angle,
-        });
-      }
-      ctx.restore();
-    };
-
-    const renderHandOverlays = () => {
-      if (aimPose?.weapon === WeaponType.HandGrenade) {
-        const hands = [rig.arms.left.lower.b, rig.arms.right.lower.b];
-        ctx.save();
-        ctx.fillStyle = bodyColor;
-        ctx.strokeStyle = "rgba(0,0,0,0.25)";
-        ctx.lineWidth = handLineWidth;
-        for (const h of hands) {
-          ctx.beginPath();
-          ctx.arc(h.x, h.y, handR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      if (
-        rig.weapon &&
-        (aimPose?.weapon === WeaponType.Rifle || aimPose?.weapon === WeaponType.Bazooka)
-      ) {
-        const nearHand = rig.arms[nearArmKey].lower.b;
-        const farHand = rig.arms[farArmKey].lower.b;
-        ctx.save();
-        ctx.strokeStyle = "rgba(0,0,0,0.25)";
-        ctx.lineWidth = handLineWidth;
-
-        ctx.globalAlpha = 0.7;
-        ctx.fillStyle = bodyColor;
-        ctx.beginPath();
-        ctx.arc(farHand.x, farHand.y, handR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.globalAlpha = 1;
-        ctx.beginPath();
-        ctx.arc(nearHand.x, nearHand.y, handR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-    };
-
-    const renderFarArm = () => strokeArm(rig.arms[farArmKey], farArmAlpha);
-    const renderNearArm = () => strokeArm(rig.arms[nearArmKey], nearArmAlpha);
-    const renderNearArmAndHands = () => {
-      renderNearArm();
-      renderHandOverlays();
+      if (!rig.weapon || !aimPose) return;
+      drawWeaponSprite({
+        ctx,
+        weapon: aimPose.weapon,
+        rotationPoint: rig.weapon.root,
+        aimAngle: rig.weapon.angle,
+      });
     };
 
     if (highlight) {
@@ -709,121 +603,19 @@ export class Worm {
       });
     }
 
-    const renderedSprites = renderCritterSprites({
+    renderCritter({
       ctx,
       rig,
       team: this.team,
       facing,
+      lookAngle,
+      age: this.age + this.blinkPhase,
       partOffsets: {
         collar: elasticOffsets.collar,
         helmet: elasticOffsets.helmet,
       },
-      beforeAll: renderFarArm,
-      afterTorso: renderNearArmAndHands,
-      afterHead: (headCenter) => {
-        renderCritterFace({
-          ctx,
-          center: headCenter,
-          headRadius: rig.head.r,
-          lookAngle,
-          highlight,
-          activePulse01,
-          activeLineScale,
-          age: this.age,
-        });
-      },
-      afterAll: renderWeapon,
+      renderWeapon,
     });
-
-    if (!renderedSprites) {
-      renderFarArm();
-
-      // Tail segments (worm-ish "j" curve), small -> large
-      ctx.fillStyle = bodyColor;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2 * activeLineScale;
-      const tail = [...rig.tail].sort((a, b) => a.r - b.r);
-      for (const seg of tail) {
-        ctx.beginPath();
-        ctx.arc(seg.center.x, seg.center.y, seg.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Body
-      ctx.fillStyle = bodyColor;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2 * activeLineScale;
-      drawRoundedRect(
-        ctx,
-        rig.body.center.x - rig.body.w / 2,
-        rig.body.center.y - rig.body.h / 2,
-        rig.body.w,
-        rig.body.h,
-        rig.body.cornerR
-      );
-      ctx.fill();
-      ctx.stroke();
-
-      renderNearArmAndHands();
-
-      // Head
-      ctx.fillStyle = bodyColor;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2 * activeLineScale;
-      ctx.beginPath();
-      ctx.arc(rig.head.center.x, rig.head.center.y, rig.head.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      renderWeapon();
-    }
-
-    if (!renderedSprites) {
-      // Eyes + mouth
-      ctx.save();
-      ctx.translate(
-        rig.head.center.x + facing * (rig.head.r * 0.18),
-        rig.head.center.y - rig.head.r * 0.12
-      );
-      const eyeR = Math.max(4.4, rig.head.r * 0.4);
-      const eyeDx = rig.head.r * 0.52;
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(-eyeDx, 0, eyeR, 0, Math.PI * 2);
-      ctx.arc(eyeDx, 0, eyeR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#000";
-      ctx.beginPath();
-      ctx.arc(-eyeDx + facing * (eyeR * 0.35), eyeR * 0.1, eyeR * 0.5, 0, Math.PI * 2);
-      ctx.arc(eyeDx + facing * (eyeR * 0.35), eyeR * 0.1, eyeR * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      const mouthY = rig.head.r * 0.55;
-      const mouthW = rig.head.r * 0.55;
-      const mouthSmile = 0.35 + 0.25 * Math.sin(this.age * 2.0);
-      ctx.strokeStyle = `rgba(0,0,0,${(highlight ? 0.42 + 0.14 * activePulse01 : 0.45).toFixed(3)})`;
-      ctx.lineWidth = 2 * activeLineScale;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-mouthW, mouthY);
-      ctx.quadraticCurveTo(0, mouthY + rig.head.r * mouthSmile, mouthW, mouthY);
-      ctx.stroke();
-      ctx.restore();
-
-      // Team band
-      ctx.strokeStyle = teamColor;
-      ctx.lineWidth = 3 * activeLineScale;
-      ctx.beginPath();
-      ctx.arc(
-        rig.head.center.x,
-        rig.head.center.y,
-        rig.head.r - 1.5,
-        Math.PI * 0.2,
-        Math.PI * 0.8
-      );
-      ctx.stroke();
-    }
 
     if (highlight) {
       renderActiveSelectionRing({
@@ -865,7 +657,7 @@ export class Worm {
     const debugCollision =
       typeof window !== "undefined" && (window as Window).debugCritterCollision === true;
     if (debugCollision) {
-      const offsets = resolveCritterSpriteOffsets();
+      const offsets = resolveCritterPartOffsets();
       const applyOffset = (p: { x: number; y: number }, key: "head" | "torso" | "tail1" | "tail2") => {
         const o = offsets[key];
         return { x: p.x + facing * o.x, y: p.y + o.y };
