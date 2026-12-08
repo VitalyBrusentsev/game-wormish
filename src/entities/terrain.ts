@@ -407,6 +407,9 @@ export class Terrain {
   }
 
   render(ctx: CanvasRenderingContext2D) {
+    const previousSmoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.canvas, -this.horizontalPadding, 0);
+    ctx.imageSmoothingEnabled = previousSmoothing;
   }
 }
